@@ -1,0 +1,4 @@
+src/video_evals/__pycache__/
+*.pyc
+*.pyo
+server.log

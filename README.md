@@ -52,6 +52,10 @@ src/video_evals/
   scoring.py
 tests/
   test_scoring.py
+ui/
+  app.js
+  index.html
+  styles.css
 ```
 
 ## Input format
@@ -136,6 +140,35 @@ If you prefer package-style execution:
 python -m pip install -e .
 video-evals eval --input examples/sample_runs.jsonl --output examples/sample_report.json
 ```
+
+## Browser UI
+
+A local browser UI is served by `server.mjs`.
+
+It supports:
+
+- uploading a video file
+- previewing that video in the browser
+- extracting representative frames from the uploaded clip
+- sending those frames to a VLM judge automatically
+- customizing score weights and hard gates
+- running the evaluation through a local API server
+- exporting the generated report JSON
+
+To use it:
+
+```powershell
+$env:OPENAI_API_KEY = "your_api_key_here"
+npm start
+```
+
+Then open `http://localhost:3000`.
+
+Notes:
+
+- You can also leave `OPENAI_API_KEY` unset and paste an API key into the UI for a single session.
+- The browser extracts start, midpoint, and final frames locally and sends those stills to the backend judge.
+- The current automatic pipeline judges representative frames, not the raw video stream end to end.
 
 ## Next extensions
 
