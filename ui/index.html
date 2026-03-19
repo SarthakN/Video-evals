@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Video Evals Studio</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Video Evals Studio</p>
+          <h1>Upload a video and run automatic VLM scoring on that clip.</h1>
+          <p class="hero-text">
+            The UI now extracts representative frames from the uploaded video in the browser, sends them to a local
+            backend, and asks a vision-language model to return structured evaluation scores automatically.
+          </p>
+        </div>
+        <div class="hero-panel">
+          <div class="hero-stat">
+            <span class="hero-stat-label">Pipeline</span>
+            <strong>Video -> frames -> VLM judge -> scorecard</strong>
+          </div>
+          <div class="hero-stat">
+            <span class="hero-stat-label">Serving</span>
+            <strong>Run from localhost</strong>
+          </div>
+          <div class="hero-stat">
+            <span class="hero-stat-label">Output</span>
+            <strong>Automatic structured report JSON</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="dashboard">
+        <section class="panel intake-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="section-kicker">Step 1</p>
+              <h2>Upload Video</h2>
+            </div>
+          </div>
+
+          <label class="file-drop" for="videoFile">
+            <input id="videoFile" type="file" accept="video/*" />
+            <span class="file-drop-title">Choose a video file</span>
+            <span class="file-drop-subtitle">The browser previews it and extracts representative frames locally.</span>
+          </label>
+
+          <div class="intake-meta">
+            <div>
+              <span class="meta-label">Selected video</span>
+              <strong id="selectedFileName">None</strong>
+            </div>
+            <div>
+              <span class="meta-label">Duration</span>
+              <strong id="videoDurationValue">Not loaded</strong>
+            </div>
+            <div>
+              <span class="meta-label">Resolution</span>
+              <strong id="videoResolutionValue">Not loaded</strong>
+            </div>
+            <div>
+              <span class="meta-label">File size</span>
+              <strong id="videoSizeValue">Not loaded</strong>
+            </div>
+          </div>
+
+          <div id="statusBanner" class="status-banner status-idle">Waiting for a video upload.</div>
+
+          <div id="videoWorkspace" class="video-workspace hidden">
+            <div class="video-layout">
+              <div class="video-card">
+                <div class="card-heading">
+                  <h3>Preview</h3>
+                  <span class="meta-label">Inspect the uploaded clip</span>
+                </div>
+                <video id="videoPreview" class="video-preview" controls preload="metadata"></video>
+              </div>
+
+              <div class="video-card">
+                <div class="card-heading">
+                  <h3>Frames Sent To Judge</h3>
+                  <button id="refreshFramesButton" class="ghost-button" type="button">Refresh frames</button>
+                </div>
+                <div id="frameStrip" class="frame-strip">
+                  <div class="frame-empty">Upload a video to extract start, midpoint, and final frames.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel eval-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="section-kicker">Step 2</p>
+              <h2>Judge Settings</h2>
+            </div>
+          </div>
+
+          <div class="config-grid">
+            <div class="config-card">
+              <h3>Judge Request</h3>
+              <div class="form-grid">
+                <label class="wide-label">
+                  <span>Prompt or task description</span>
+                  <textarea id="promptInput" rows="4">Turn the summer street scene into a snowy winter scene. Replace coffee beans with snowflakes and add a large transparent pistachio coffee cup.</textarea>
+                </label>
+                <label>
+                  <span>Model</span>
+                  <input id="modelInput" type="text" value="gpt-4.1-mini" />
+                </label>
+                <label>
+                  <span>Run ID</span>
+                  <input id="runIdInput" type="text" value="video_run_001" />
+                </label>
+                <label class="wide-label">
+                  <span>OpenAI API key</span>
+                  <input id="apiKeyInput" type="password" placeholder="Optional if OPENAI_API_KEY is already set on the server" />
+                </label>
+              </div>
+            </div>
+
+            <div class="config-card">
+              <h3>Generation Metadata</h3>
+              <div class="form-grid">
+                <label>
+                  <span>Generation latency (ms)</span>
+                  <input id="generationLatencyInput" type="number" min="0" step="100" value="0" />
+                </label>
+                <label>
+                  <span>Generation cost (USD)</span>
+                  <input id="generationCostInput" type="number" min="0" step="0.01" value="0" />
+                </label>
+                <label class="checkbox-label">
+                  <input id="generationSuccessInput" type="checkbox" checked />
+                  <span>Video generation succeeded</span>
+                </label>
+                <label class="wide-label">
+                  <span>Additional failure modes</span>
+                  <input id="manualFailureModesInput" type="text" placeholder="Optional extra labels, e.g. cropped_logo" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel config-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="section-kicker">Step 3</p>
+              <h2>Scorecard Parameters</h2>
+            </div>
+            <button id="normalizeWeightsButton" class="ghost-button" type="button">Normalize weights</button>
+          </div>
+
+          <div class="config-grid">
+            <div class="config-card">
+              <h3>Weights</h3>
+              <div class="weight-grid">
+                <label>
+                  <span>Transformation Accuracy</span>
+                  <input id="weightTransformation" type="number" min="0" step="0.01" value="0.35" />
+                </label>
+                <label>
+                  <span>Temporal Consistency</span>
+                  <input id="weightTemporal" type="number" min="0" step="0.01" value="0.20" />
+                </label>
+                <label>
+                  <span>Product Salience</span>
+                  <input id="weightSalience" type="number" min="0" step="0.01" value="0.15" />
+                </label>
+                <label>
+                  <span>Transition Quality</span>
+                  <input id="weightTransition" type="number" min="0" step="0.01" value="0.15" />
+                </label>
+                <label>
+                  <span>Visual Realism</span>
+                  <input id="weightRealism" type="number" min="0" step="0.01" value="0.10" />
+                </label>
+                <label>
+                  <span>Aesthetic</span>
+                  <input id="weightAesthetic" type="number" min="0" step="0.01" value="0.05" />
+                </label>
+              </div>
+              <div class="weight-total">
+                <span>Weight sum</span>
+                <strong id="weightTotalValue">1.00</strong>
+              </div>
+            </div>
+
+            <div class="config-card">
+              <h3>Hard Gates</h3>
+              <div class="gate-grid">
+                <label>
+                  <span>Minimum final cup area ratio</span>
+                  <input id="minCupAreaRatio" type="number" min="0" max="1" step="0.01" value="0.50" />
+                </label>
+                <label>
+                  <span>Minimum beans replaced score</span>
+                  <input id="minBeansScore" type="number" min="0" max="1" step="0.01" value="0.50" />
+                </label>
+                <label class="wide-label">
+                  <span>Failure modes that block a run</span>
+                  <input id="blockedFailureModes" type="text" value="no_snow, cup_missing, cup_too_small, beans_still_present" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="runEvaluationButton" class="primary-button" type="button">Run Automatic Evaluation</button>
+            <button id="downloadReportButton" class="secondary-button" type="button" disabled>Download report JSON</button>
+          </div>
+        </section>
+
+        <section class="panel results-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="section-kicker">Step 4</p>
+              <h2>Results</h2>
+            </div>
+          </div>
+
+          <div id="emptyState" class="empty-state">
+            <h3>No results yet</h3>
+            <p>Upload a video and run the judge to generate structured scores automatically.</p>
+          </div>
+
+          <div id="resultsContent" class="results-content hidden">
+            <div id="summaryCards" class="summary-cards"></div>
+
+            <div class="results-layout">
+              <div class="results-block">
+                <h3>Aggregate Report</h3>
+                <div id="aggregateTable"></div>
+              </div>
+              <div class="results-block">
+                <h3>Run Result</h3>
+                <div id="runTable"></div>
+              </div>
+            </div>
+
+            <div class="results-layout results-layout-secondary">
+              <div class="results-block">
+                <h3>Judge Summary</h3>
+                <div id="judgeSummary"></div>
+              </div>
+              <div class="results-block">
+                <h3>API Response Metadata</h3>
+                <div id="apiMeta"></div>
+              </div>
+            </div>
+
+            <div class="results-block raw-report-block">
+              <div class="raw-report-header">
+                <h3>Raw Report JSON</h3>
+                <button id="toggleRawReportButton" class="ghost-button" type="button">Hide JSON</button>
+              </div>
+              <pre id="rawReportOutput" class="raw-report"></pre>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

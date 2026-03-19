@@ -72,6 +72,7 @@
         "beans_not_fully_replaced",
         "beans_still_present",
         "cup_missing",
+        "cup_too_small",
         "no_snow",
         "scene_not_snowy"
       ],
