@@ -1,0 +1,24 @@
+{
+  "weights": {
+    "transformation_accuracy": 0.35,
+    "temporal_consistency": 0.20,
+    "product_salience": 0.15,
+    "transition_quality": 0.15,
+    "visual_realism": 0.10,
+    "aesthetic": 0.05
+  },
+  "hard_gates": {
+    "min_cup_area_ratio_final": 0.5,
+    "min_beans_replaced_score": 0.5,
+    "required_failure_free_modes": [
+      "no_snow",
+      "cup_missing",
+      "cup_too_small",
+      "beans_still_present"
+    ]
+  },
+  "notes": {
+    "efficiency": "Tracked separately and not folded into the quality score by default.",
+    "success_bar": "Use blocked=false plus total_score >= 75 as an initial ship threshold."
+  }
+}

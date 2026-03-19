@@ -1,0 +1,100 @@
+{
+  "config": {
+    "weights": {
+      "transformation_accuracy": 0.35,
+      "temporal_consistency": 0.2,
+      "product_salience": 0.15,
+      "transition_quality": 0.15,
+      "visual_realism": 0.1,
+      "aesthetic": 0.05
+    },
+    "min_cup_area_ratio_final": 0.5,
+    "min_beans_replaced_score": 0.5
+  },
+  "aggregate": {
+    "num_runs": 3,
+    "avg_total_score": 49.85,
+    "pass_rate_unblocked": 0.3333,
+    "success_rate": 0.6667,
+    "avg_latency_ms": 19033.33,
+    "avg_cost_usd": 0.9667,
+    "blocked_runs": 2
+  },
+  "runs": [
+    {
+      "run_id": "run_good_001",
+      "blocked": false,
+      "block_reasons": [],
+      "total_score": 83.68,
+      "category_scores": {
+        "transformation_accuracy": 95.0,
+        "temporal_consistency": 75.0,
+        "product_salience": 89.0,
+        "transition_quality": 75.0,
+        "visual_realism": 75.0,
+        "aesthetic": 66.67
+      },
+      "efficiency": {
+        "latency_ms": 18400,
+        "cost_usd": 0.92,
+        "success": true
+      },
+      "failure_modes": []
+    },
+    {
+      "run_id": "run_borderline_002",
+      "blocked": true,
+      "block_reasons": [
+        "cup_too_small"
+      ],
+      "total_score": 61.77,
+      "category_scores": {
+        "transformation_accuracy": 83.2,
+        "temporal_consistency": 35.0,
+        "product_salience": 76.0,
+        "transition_quality": 50.0,
+        "visual_realism": 42.5,
+        "aesthetic": 50.0
+      },
+      "efficiency": {
+        "latency_ms": 21500,
+        "cost_usd": 1.1,
+        "success": true
+      },
+      "failure_modes": [
+        "cup_too_small"
+      ]
+    },
+    {
+      "run_id": "run_fail_003",
+      "blocked": true,
+      "block_reasons": [
+        "beans_not_fully_replaced",
+        "beans_still_present",
+        "cup_missing",
+        "no_snow",
+        "scene_not_snowy"
+      ],
+      "total_score": 4.1,
+      "category_scores": {
+        "transformation_accuracy": 8.8,
+        "temporal_consistency": 0.0,
+        "product_salience": 4.0,
+        "transition_quality": 0.0,
+        "visual_realism": 0.0,
+        "aesthetic": 8.33
+      },
+      "efficiency": {
+        "latency_ms": 17200,
+        "cost_usd": 0.88,
+        "success": false
+      },
+      "failure_modes": [
+        "no_snow",
+        "cup_missing",
+        "beans_still_present",
+        "visual_distortion"
+      ]
+    }
+  ]
+}
