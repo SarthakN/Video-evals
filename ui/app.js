@@ -25,10 +25,6 @@ const els = {
   apiKeyInput: $("#apiKeyInput"),
   runIdInput: $("#runIdInput"),
   promptInput: $("#promptInput"),
-  generationLatencyInput: $("#generationLatencyInput"),
-  generationCostInput: $("#generationCostInput"),
-  generationSuccessInput: $("#generationSuccessInput"),
-  manualFailureModesInput: $("#manualFailureModesInput"),
   normalizeWeightsButton: $("#normalizeWeightsButton"),
   runEvaluationButton: $("#runEvaluationButton"),
   downloadReportButton: $("#downloadReportButton"),
@@ -406,10 +402,7 @@ function evaluateRun(scoredRun, scorecardConfig) {
     Object.entries(scorecardConfig.weights).reduce((sum, [key, weight]) => sum + categoryScores[key] * weight, 0)
   );
 
-  const combinedFailureModes = [
-    ...metric.failure_modes,
-    ...csvInput(els.manualFailureModesInput.value),
-  ];
+  const combinedFailureModes = [...(metric.failure_modes || [])];
   const blockReasons = [];
   if (!transformation.is_scene_snowy) blockReasons.push("scene_not_snowy");
   if (!transformation.cup_present) blockReasons.push("cup_missing");
@@ -427,9 +420,9 @@ function evaluateRun(scoredRun, scorecardConfig) {
     total_score: totalScore,
     category_scores: categoryScores,
     efficiency: {
-      latency_ms: Number(els.generationLatencyInput.value) + Number(state.rawJudge?.elapsedMs || 0),
-      cost_usd: Number(els.generationCostInput.value),
-      success: els.generationSuccessInput.checked,
+      latency_ms: Number(state.rawJudge?.elapsedMs || 0),
+      cost_usd: 0,
+      success: true,
     },
     failure_modes: [...new Set(combinedFailureModes)],
     metadata: {
@@ -455,7 +448,7 @@ function renderSummaryCards(report) {
     ["Runs Evaluated", report.aggregate.num_runs, "The uploaded video is evaluated as one run."],
     ["Average Score", report.aggregate.avg_total_score, "Weighted score across the automatic judge metrics."],
     ["Unblocked Pass Rate", `${(report.aggregate.pass_rate_unblocked * 100).toFixed(1)}%`, "Whether the run cleared active hard gates."],
-    ["Judge Latency", `${report.aggregate.avg_latency_ms.toFixed(0)} ms`, "Generation metadata plus the judge API roundtrip."],
+    ["Judge Latency", `${report.aggregate.avg_latency_ms.toFixed(0)} ms`, "Round-trip time for the judge API call."],
   ];
 
   els.summaryCards.innerHTML = cards
