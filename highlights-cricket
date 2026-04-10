@@ -1,0 +1,121 @@
+AI Cricket Highlights with Data and Feature Engineering
+
+## Summary
+- Treat the product as `signal detection -> ranking -> storytelling`, with a cost funnel underneath.
+- Build one canonical event timeline, one canonical delivery table, and one canonical candidate-window table.
+- Use cricket-first data and feature logic in v1, but keep the top-level architecture reusable across sports.
+- Compute low-cost features for the full replay; compute expensive multimodal features only on shortlisted candidate windows.
+
+## Product Surface
+- SKUs: `Top moments`, `Extended highlights`, `Chaptered replay`.
+- Canonical outputs: `highlight_events`, `events_json`, and rendered clips.
+- Primary cricket unit: `delivery`.
+- Timeline join grain: `500 ms`.
+- Ranking grain: `candidate window`.
+
+## Data Foundation
+- Required data sources:
+  - Replay video archive with stable timestamps, broadcaster id, format, innings metadata, and asset checksum.
+  - Extracted audio track from the same replay.
+  - Broadcaster graphics-template metadata for scorebug, replay badge, DRS graphics, innings-break cards, and lower-third exclusion zones.
+- Preferred data sources:
+  - Official ball-by-ball feed for weak labels, evaluation, and data QA.
+  - Archived text commentary.
+  - Historical editorial highlight packages and chapter markers.
+  - Replay-operator or graphics-trigger logs.
+  - Human QA annotations and user engagement outcomes.
+- Canonical storage layers:
+  - `bronze`: raw assets and raw extracts.
+  - `silver`: normalized timeline, scoreboard state, transcript spans, and delivery state.
+  - `gold`: candidate events, accepted highlight events, ranking labels, and final clip metadata.
+- Cost guardrails:
+  - Store cropped scorebug frames, not dense full-frame snapshots.
+  - Store aggregated audio features for all matches; keep heavy debug artifacts only for the labeled set.
+  - Avoid full-match dense CV features such as pose, player re-identification, or ball tracking in v1.
+
+## Stage Guide
+1. Ingest and normalize
+- Sources: replay video, audio, graphics-template metadata.
+- Features to generate: fps/codec stats, scene-change score, loudness envelope, scoreboard visibility, replay-marker presence, ad/studio probability, source-quality flags.
+- PM impact: this stage controls rerun risk. If normalization is unstable, every downstream stage gets paid for twice.
+- Cost savings: normalize once, cache audio and scorebug crops, and treat the normalized asset as the only upstream source for later stages.
+
+2. Build the canonical timeline and delivery state
+- Sources: low-rate scorebug crops, OCR output, optional scoring feed.
+- Features to generate: score, wickets, over, ball number, batting team, batter/bowler ids, target, required rate, runs added, wickets added, legal-ball-advanced flag, innings-end flag, scoreboard confidence.
+- PM impact: this is the core truth layer for cricket and the main lever for reducing false positives.
+- Cost savings: make the delivery table the main inference unit; use the scoring feed for training and evaluation but not as a hard dependency for production inference.
+
+3. Generate candidate windows
+- Sources: delivery-state deltas, scene changes, replay markers, audio spikes, silence boundaries, replay logs if available.
+- Features to generate: wicket candidate, boundary candidate, review candidate, cut density, crowd-spike onset, replay proximity, scoreboard-change magnitude, scoreboard-missing flags.
+- PM impact: this is the biggest cost lever in the system because it controls how much of the replay reaches expensive OCR retries, transcription, and review.
+- Cost savings: over-select with cheap rules, then prune later; never run premium AI across the full match by default.
+
+4. Confirm events with multimodal evidence
+- Sources: shortlisted windows, transcript spans, text commentary, low-confidence scorebug crops.
+- Features to generate: event keywords, dismissal terms, excitement phrases, commentator intensity, OCR confidence, transcript confidence, cross-signal agreement, cross-signal conflict, replay confirmation, umpire-signal or celebration-classifier scores where needed.
+- PM impact: this stage drives most direct AI spend and most visible quality gains.
+- Cost savings: transcribe candidate windows before transcribing full matches, request fine-grained timestamps only for clips that need tight edits, and use crop-only vision fallback for low-confidence scorebug windows instead of full-frame analysis.
+
+5. Score and rank highlights
+- Sources: accepted event candidates, delivery context, match context, historical editorial packages, later user-engagement data.
+- Features to generate: event-importance prior, match-phase importance, chase pressure, milestone proximity, emotional-intensity composite, build-up richness, replay richness, duplicate risk, story importance, team/player tags.
+- PM impact: ranking quality shapes watch time, completion, and perceived polish.
+- Cost savings: start with an interpretable weighted scorer and use editorial packages as training labels before adding heavier learned rerankers.
+
+6. Extract clips and package outputs
+- Sources: highlight-event table and replay markers.
+- Features to generate: clip start/end, preroll/postroll defaults, replay-include flag, merge-group id, narrative-sequence id, expected clip length.
+- PM impact: this is where the system becomes a product, not just a detector.
+- Cost savings: render from one canonical event table, auto-generate only `Top moments` and `Extended highlights`, and create alternate formats on demand.
+
+7. Review, learn, and personalize
+- Sources: human QA decisions, user-engagement events, content-preference data.
+- Features to generate: low-confidence review flag, reviewer override counts, acceptance/rejection reason, favorite-team match score, player-follow affinity, personalization filters.
+- PM impact: this controls long-run operating cost and user retention.
+- Cost savings: review only low-confidence or premium-match clips, and personalize by reranking stored events instead of rerunning inference.
+
+## Feature Families
+- Match-state features:
+  - Score, wickets, overs, ball number, target, required rate, run rate, innings phase, close-match proxy, pressure proxy, milestone proximity.
+- Visual features:
+  - Scene-change score, camera pattern, replay badge, scoreboard visibility, celebration shots, umpire signals, ad/studio flags.
+- Audio features:
+  - Loudness, crowd intensity, cheer onset, commentary speech rate, pitch variance, excitement score, replay stinger, ad music.
+- Text features:
+  - Event keywords, dismissal types, excitement phrases, uncertainty phrases, named entities for batter/bowler/team, milestone language.
+- Cross-signal features:
+  - Scoreboard-transcript agreement, scoreboard-audio agreement, transcript-audio agreement, missingness, OCR failure, ASR failure, lag/conflict flags.
+- Ranking and storytelling features:
+  - Event importance, emotional intensity, narrative importance, redundancy, build-up richness, replay richness, user-preference tags.
+
+## Data And Label Plan
+- Primary supervised label types:
+  - Event type and anchor time.
+  - Clip start/end and replay-include flag.
+  - Ranking labels: `must include`, `nice to include`, `omit`.
+  - Source-quality labels: OCR fail, ASR fail, scoreboard hidden, replay-only, ad contamination.
+- Dataset plan:
+  - `50` archived matches for the seed corpus.
+  - `12` fully labeled matches for the gold set.
+  - Remaining matches weak-labeled using the scoring feed and OCR/transcript alignment.
+- Hard negatives to include:
+  - Loud crowd without score change.
+  - Appeal without wicket.
+  - Replay of a previously accepted event.
+  - Ads, studio transitions, innings-break montages, and lower-third graphic interference.
+
+## Metrics
+- Product metrics:
+  - Major-event recall, false-highlight rate, watch completion, repeat usage.
+- Operational metrics:
+  - Cost per processed match, cost per delivered highlight minute, candidate-compression ratio, fallback-vision rate, transcription minutes per match, reviewer minutes per match.
+- Data-quality metrics:
+  - Scoreboard parse rate, scoreboard visibility ratio, OCR confidence distribution, transcript coverage, feature completeness, delivery-state consistency.
+
+## Assumptions
+- Cricket-first, one broadcaster family, offline batch mode in v1.
+- `Delivery` is the primary unit for features and labels.
+- The system should work from replay video, audio, and scorebug alone, with scoring feeds used to accelerate training and QA.
+- Dense player tracking, re-identification, and ball tracking are out of scope for v1 unless they become necessary for a later premium package.
